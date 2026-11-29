@@ -47,7 +47,11 @@ struct SettingsView: View {
                     }
                 }
             }
-            .onChange(of: router.settingsToRoot) { path = [] }
+            .onChange(of: router.settingsToRoot) {
+                // The rail's gear: back to the first page, and from there,
+                // closed.
+                if path.isEmpty { router.close() } else { path = [] }
+            }
             .onAppear {
                 birthdays.refresh()
             }
@@ -241,10 +245,13 @@ struct BirthdaysView: View {
                         // Wide layout: the editor goes beside this list.
                         router.openAsking(.edit(text.id), besideList: true)
                     } else if inSidePanel {
-                        // Settings is in the side panel: the editor takes
-                        // its place, and closing it comes back here.
+                        // Beside the list (in Settings, or on its own from
+                        // the Birthdays row): the editor takes its place,
+                        // and closing it comes back here.
+                        let onItsOwn = router.sheet == .birthdays
                         router.open(.edit(text.id))
                         router.returnToBirthdays = true
+                        router.birthdaysOnItsOwn = onItsOwn
                     } else {
                         editing = text
                     }

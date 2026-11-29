@@ -8,8 +8,9 @@ struct DontSendDialog: ViewModifier {
     /// The repeating text being asked about.
     @Binding var asking: ScheduledMessage?
     let store: MessageStore
-    /// Runs after the text is skipped or deleted, for example to close a sheet.
-    var onDone: () -> Void = {}
+    /// Runs after the text is skipped or deleted, with its id, for example
+    /// to close a sheet.
+    var onDone: (UUID) -> Void = { _ in }
     /// Ask with an alert even outside the side panel (the list's swipe in
     /// the wide layout).
     var wide = false
@@ -32,7 +33,7 @@ struct DontSendDialog: ViewModifier {
     func body(content: Content) -> some View {
         content
             .confirmationDialog(
-                "This text repeats",
+                title(asking),
                 isPresented: isPresented(asAlert: false),
                 titleVisibility: .visible,
                 presenting: asking
@@ -41,7 +42,7 @@ struct DontSendDialog: ViewModifier {
             } message: { message in
                 question(message)
             }
-            .alert("This text repeats", isPresented: isPresented(asAlert: true), presenting: asking) { message in
+            .alert(title(asking), isPresented: isPresented(asAlert: true), presenting: asking) { message in
                 buttons(message)
             } message: { message in
                 question(message)
@@ -52,17 +53,24 @@ struct DontSendDialog: ViewModifier {
     private func buttons(_ message: ScheduledMessage) -> some View {
         Button("Skip This One") {
             store.skip(id: message.id)
-            onDone()
+            onDone(message.id)
         }
         Button("Stop Repeating", role: .destructive) {
             store.delete(id: message.id)
-            onDone()
+            onDone(message.id)
         }
         Button("Cancel", role: .cancel) {}
     }
 
+    /// Names whose text it is: swiped on the list, the text open beside it
+    /// may be a different one.
+    private func title(_ message: ScheduledMessage?) -> Text {
+        guard let message else { return Text("This text repeats") }
+        return Text("\(message.displayRecipient)'s text repeats")
+    }
+
     private func question(_ message: ScheduledMessage) -> Text {
-        Text("\(message.repeatSummary() ?? ""). Skip only this one, or stop sending it?")
+        Text("Repeat: \(message.repeatSummary() ?? "")\nSkip just this one, or stop repeating it?")
     }
 }
 
@@ -70,7 +78,7 @@ extension View {
     func dontSendDialog(
         asking: Binding<ScheduledMessage?>,
         store: MessageStore,
-        onDone: @escaping () -> Void = {},
+        onDone: @escaping (UUID) -> Void = { _ in },
         wide: Bool = false
     ) -> some View {
         modifier(DontSendDialog(asking: asking, store: store, onDone: onDone, wide: wide))

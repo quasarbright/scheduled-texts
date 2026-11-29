@@ -39,7 +39,14 @@ struct ContentView: View {
                 detailPane
             }
         }
-        .background(Color(.systemGroupedBackground))
+        // Under the keyboard's area too, so a moment of keyboard inset
+        // never shows a white strip below the side panel.
+        .background(Color(.systemGroupedBackground).ignoresSafeArea())
+        // A field in a screen that's gone (Discard, another text picked)
+        // can keep the keyboard's bar up; let it go.
+        .onChange(of: router.sheet?.id) {
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        }
         .onGeometryChange(for: Bool.self) { proxy in
             proxy.size.width > proxy.size.height
         } action: { landscape in
@@ -52,9 +59,10 @@ struct ContentView: View {
         }
         .overlay(alignment: .topTrailing) {
             if besideList {
-                RailSettingsButton {
+                RailSettingsButton(selected: router.sheet == .settings) {
                     if router.sheet == .settings {
-                        // Already open: back to its first page.
+                        // Already open: back to its first page, or closed
+                        // from there.
                         router.settingsToRoot += 1
                     } else {
                         router.openAsking(.settings, besideList: true)
@@ -80,7 +88,7 @@ struct ContentView: View {
             Button("Discard", role: .destructive) { router.open(route) }
             Button("Keep Editing", role: .cancel) {}
         }
-        .dontSendDialog(asking: $askingDontSend, store: store, wide: besideList)
+        .dontSendDialog(asking: $askingDontSend, store: store, onDone: { closeIfOpen($0) }, wide: besideList)
         .sheet(item: sheetBinding) { route in
             sheet(for: route)
         }
@@ -165,6 +173,12 @@ struct ContentView: View {
                 .strokeBorder(Color(.separator), lineWidth: 1)
         }
         .padding([.vertical, .trailing], 12)
+    }
+
+    /// A text taken off the list (Don't Send) leaves the side panel too,
+    /// instead of turning into "Already Handled" there.
+    private func closeIfOpen(_ id: UUID) {
+        if selectedID == id { router.close() }
     }
 
     /// The text open beside the list, if any.
@@ -280,18 +294,19 @@ struct ContentView: View {
                     }
                     if let next = birthdayTexts.first {
                         if besideList {
-                            // Wide layout: the one Birthdays page is the one
-                            // in Settings, beside the list, so the same page
+                            // Wide layout: Birthdays opens beside the list,
+                            // as its own page like a text, so the same page
                             // never shows in both columns.
+                            let selected = router.sheet == .birthdays
                             Button {
-                                router.openBirthdaysWhenShown = true
-                                router.openAsking(.settings, besideList: true)
+                                router.openAsking(.birthdays, besideList: true)
                             } label: {
-                                BirthdaysRow(count: birthdayTexts.count, next: next, now: now)
+                                BirthdaysRow(count: birthdayTexts.count, next: next, now: now, selected: selected)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
+                            .listRowBackground(selected ? Color.accentColor : Color(.secondarySystemGroupedBackground))
                         } else {
                             NavigationLink {
                                 BirthdaysView()
@@ -335,7 +350,9 @@ struct ContentView: View {
             // list drop the row right away, before "This text repeats" is
             // answered, and deleting it again afterwards crashed the list.
             Button {
-                if !store.dontSendIfOneOff(message) {
+                if store.dontSendIfOneOff(message) {
+                    closeIfOpen(message.id)
+                } else {
                     askingDontSend = message
                 }
             } label: {
@@ -362,6 +379,8 @@ struct ContentView: View {
             MessageEditorView(existing: nil, template: template)
         case .settings:
             SettingsView()
+        case .birthdays:
+            BirthdaysPage()
         case .edit(let id):
             if let message = store.message(id: id) {
                 MessageEditorView(existing: message)
@@ -498,18 +517,23 @@ struct MessageRow: View {
 /// Settings on the right rail of the wide layout, a round button like the
 /// system's own toolbar buttons.
 private struct RailSettingsButton: View {
+    /// Settings is open beside the list: filled, on the accent color.
+    let selected: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: "gearshape")
+            Image(systemName: selected ? "gearshape.fill" : "gearshape")
                 .font(.title3)
+                .foregroundStyle(selected ? Color.white : Color.primary)
                 .frame(width: 48, height: 48)
+                .background(selected ? Color.accentColor : Color.clear, in: Circle())
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .modifier(RoundGlass())
         .accessibilityLabel("Settings")
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
@@ -588,18 +612,21 @@ private struct BirthdaysRow: View {
     let count: Int
     let next: ScheduledMessage
     let now: Date
+    /// Open beside the list: white on the accent color, like a text's row.
+    var selected = false
 
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: "birthday.cake")
                 .font(.title3)
-                .foregroundStyle(.pink)
+                .foregroundStyle(selected ? Color.white : Color.pink)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Birthdays").font(.headline)
+                    .foregroundStyle(selected ? Color.white : Color.primary)
                 // First name only, so the date still fits beside a long name.
                 Text("\(count) \(count == 1 ? "person" : "people") · \(nextFirstName) next, \(next.sendAt.formatted(.dateTime.month(.abbreviated).day()))")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(selected ? AnyShapeStyle(.white.opacity(0.85)) : AnyShapeStyle(.secondary))
                     .lineLimit(2)
             }
         }
@@ -675,5 +702,25 @@ private struct BirthdayPromptCard: View {
         if calendar.isDateInToday(day) { return "today" }
         if calendar.isDateInTomorrow(day) { return "tomorrow" }
         return day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+    }
+}
+
+/// The Birthdays page on its own, from the Birthdays row beside the list.
+/// Turned into a sheet (rotated to portrait), it gets a Done button.
+private struct BirthdaysPage: View {
+    @EnvironmentObject private var router: Router
+    @Environment(\.besideList) private var besideList
+
+    var body: some View {
+        NavigationStack {
+            BirthdaysView()
+                .toolbar {
+                    if !besideList {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { router.close() }
+                        }
+                    }
+                }
+        }
     }
 }

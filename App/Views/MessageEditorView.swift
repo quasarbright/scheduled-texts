@@ -31,6 +31,9 @@ struct MessageEditorView: View {
     @State private var confirmingDiscard = false
 
     private let id: UUID
+    /// The field that had the keyboard before a fold or unfold rebuilt
+    /// this editor.
+    private let resumedFocus: EditorField?
 
     /// Fills in a new text, as "Schedule for Kate" does. Still a new text:
     /// Cancel throws it away.
@@ -44,6 +47,7 @@ struct MessageEditorView: View {
             if let key = existing?.id ?? template?.id { return key == edit.id ? edit : nil }
             return router.unsavedEditIsNewText ? edit : nil
         }
+        resumedFocus = onClose == nil ? router.editorFocus : nil
         let source = resumed ?? existing ?? template
         id = source?.id ?? UUID()
         if let source, let name = source.recipientName {
@@ -188,7 +192,7 @@ struct MessageEditorView: View {
                     }
                 }
             }
-            .dontSendDialog(asking: $askingDontSend, store: store) {
+            .dontSendDialog(asking: $askingDontSend, store: store) { _ in
                 close()
             }
             .onChange(of: draft, initial: true) { _, draft in
@@ -202,9 +206,20 @@ struct MessageEditorView: View {
                 directory.refresh()
                 directory.load()
             }
+            .onChange(of: focus) { _, field in
+                guard onClose == nil else { return }
+                router.editorFocus = field
+            }
             .task {
-                // Start in the "To" field for a new text, like Messages.
                 // Focusing during the sheet's slide-up animation is ignored.
+                if let resumedFocus {
+                    // Folded or unfolded mid-typing: the keyboard goes back
+                    // where it was.
+                    try? await Task.sleep(nanoseconds: 450_000_000)
+                    focus = resumedFocus
+                    return
+                }
+                // Start in the "To" field for a new text, like Messages.
                 guard existing == nil else { return }
                 try? await Task.sleep(nanoseconds: 450_000_000)
                 focus = .to

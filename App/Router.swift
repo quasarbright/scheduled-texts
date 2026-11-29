@@ -7,6 +7,9 @@ enum Route: Identifiable, Equatable {
     /// New Text, filled in ("Schedule for Kate").
     case draft(ScheduledMessage)
     case settings
+    /// The Birthdays page on its own, opened from the Birthdays row beside
+    /// the list (not pushed inside Settings).
+    case birthdays
     /// "Send this text?" with Send, Edit and Don't Send.
     case review(UUID)
     case edit(UUID)
@@ -17,7 +20,7 @@ enum Route: Identifiable, Equatable {
     /// landscape) these show beside the list instead of as a sheet.
     var showsBesideList: Bool {
         switch self {
-        case .review, .edit, .new, .draft, .settings: return true
+        case .review, .edit, .new, .draft, .settings, .birthdays: return true
         default: return false
         }
     }
@@ -36,6 +39,7 @@ enum Route: Identifiable, Equatable {
         case .new: return "new"
         case .draft(let message): return "draft-\(message.id)"
         case .settings: return "settings"
+        case .birthdays: return "birthdays"
         case .review(let id): return "review-\(id)"
         case .edit(let id): return "edit-\(id)"
         case .send(let id): return "send-\(id)"
@@ -63,6 +67,9 @@ final class Router: ObservableObject {
     /// The unsaved edits are a brand-new text (New Text), not one already
     /// in the list.
     var unsavedEditIsNewText = false
+    /// The editor field that had the keyboard, so the rebuilt editor gets
+    /// it back after a fold or unfold.
+    var editorFocus: EditorField?
 
     /// A text waiting to open beside the list once the person says the
     /// editor's unsaved changes can go.
@@ -81,6 +88,7 @@ final class Router: ObservableObject {
 
     func open(_ route: Route) {
         unsavedEdit = nil
+        editorFocus = nil
         returnToBirthdays = false
         switch route {
         case .send(let id):
@@ -99,6 +107,7 @@ final class Router: ObservableObject {
     /// Opens the editor from "Send this text?".
     func editFromReview(_ id: UUID) {
         unsavedEdit = nil
+        editorFocus = nil
         returnAfterEdit = id
         sheet = .edit(id)
     }
@@ -107,10 +116,15 @@ final class Router: ObservableObject {
     /// was opened from and the text is still due.
     func closeEditor(stillDue: Bool) {
         unsavedEdit = nil
+        editorFocus = nil
         if returnToBirthdays {
             returnToBirthdays = false
-            openBirthdaysWhenShown = true
-            sheet = .settings
+            if birthdaysOnItsOwn {
+                sheet = .birthdays
+            } else {
+                openBirthdaysWhenShown = true
+                sheet = .settings
+            }
             return
         }
         let back = returnAfterEdit
@@ -125,6 +139,9 @@ final class Router: ObservableObject {
     /// A birthday text opened from the Birthdays page in Settings beside the
     /// list: closing its editor goes back to that page.
     var returnToBirthdays = false
+    /// That Birthdays page was the one opened from the list's Birthdays
+    /// row, not the one inside Settings.
+    var birthdaysOnItsOwn = false
     /// Settings opens straight on its Birthdays page.
     var openBirthdaysWhenShown = false
     /// Bumped to send open Settings back to its first page.
@@ -136,6 +153,7 @@ final class Router: ObservableObject {
 
     func close() {
         unsavedEdit = nil
+        editorFocus = nil
         returnToBirthdays = false
         returnAfterEdit = nil
         sheet = nil
