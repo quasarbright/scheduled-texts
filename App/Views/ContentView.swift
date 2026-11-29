@@ -102,6 +102,11 @@ struct ContentView: View {
                 // Unfolding takes the sheet away to show its text beside the
                 // list; that isn't the person closing it.
                 if route == nil, besideList, router.sheet?.showsBesideList == true { return }
+                // Unfolding can tear the sheet down before the layout knows
+                // it's wide. Swiping an editor with changes away is turned
+                // off, so a nil here with unsaved edits is that, not the
+                // person: keep the editor so it reappears beside the list.
+                if route == nil, router.unsavedEdit != nil, router.sheet?.showsBesideList == true { return }
                 router.sheet = route
             }
         )
@@ -266,7 +271,7 @@ struct ContentView: View {
     private func row(_ message: ScheduledMessage, now: Date, route: Route) -> some View {
         let selected = selectedID == message.id
         return Button {
-            if besideList, router.unsavedEdit != nil, !selected {
+            if besideList, router.unsavedEdit != nil, selectedID != nil, !selected {
                 confirmingSwitch = route
             } else {
                 router.open(route)
