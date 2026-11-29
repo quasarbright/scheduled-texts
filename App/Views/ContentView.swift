@@ -187,6 +187,9 @@ struct ContentView: View {
                         Text("Pick a text to send or change it.")
                     }
                 }
+                // Centered in the panel, not across the clock column the
+                // panel now reaches under.
+                .padding(.trailing, railWidth)
                 // Gray like every other screen in the panel.
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color(.systemGroupedBackground))
