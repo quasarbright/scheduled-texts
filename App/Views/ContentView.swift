@@ -187,9 +187,6 @@ struct ContentView: View {
                         Text("Pick a text to send or change it.")
                     }
                 }
-                // Centered in the panel, not across the clock column the
-                // panel now reaches under.
-                .padding(.trailing, railWidth)
                 // Gray like every other screen in the panel.
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color(.systemGroupedBackground))
@@ -200,11 +197,6 @@ struct ContentView: View {
         // The whole column, top to bottom, with no card around it (Mike,
         // 2026-11-29: "just make this whole section the other column").
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
-        // Out to the screen edge, under the clock column, like an iPad app
-        // under its status bar: the panel's title bar runs the full width
-        // instead of stopping halfway across the Wi-Fi icon. Its buttons
-        // and content still keep clear of the column.
-        .ignoresSafeArea(.container, edges: .trailing)
     }
 
     /// The window is an unfolded iPhone Duo held in landscape: regular
