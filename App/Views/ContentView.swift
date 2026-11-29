@@ -17,6 +17,7 @@ struct ContentView: View {
     @ObservedObject private var birthdays = BirthdayStore.shared
 
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     /// Wider than tall. With a regular width, that's an iPhone Duo unfolded
     /// and held in landscape.
     @State private var isLandscape = false
@@ -27,7 +28,9 @@ struct ContentView: View {
     /// The list with the open text beside it, like Mail on an iPad. Only on
     /// a wide screen held sideways: unfolded portrait keeps the phone layout,
     /// just wider (Mike, 2026-11-29).
-    private var besideList: Bool { sizeClass == .regular && isLandscape }
+    /// Regular height too: a phone turned sideways (the Duo folded, or a
+    /// big iPhone) can be regular width but keeps the one-column list.
+    private var besideList: Bool { sizeClass == .regular && verticalSizeClass == .regular && isLandscape }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -206,6 +209,7 @@ struct ContentView: View {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         guard let window = scenes.first?.keyWindow ?? scenes.first?.windows.first else { return false }
         return window.traitCollection.horizontalSizeClass == .regular
+            && window.traitCollection.verticalSizeClass == .regular
             && window.bounds.width > window.bounds.height
     }
 
