@@ -63,9 +63,7 @@ struct SettingsView: View {
             .onChange(of: besideList) {
                 router.settingsCanGoBack = besideList && !path.isEmpty
             }
-            .onDisappear {
-                router.settingsCanGoBack = false
-            }
+
             .onAppear {
                 birthdays.refresh()
             }
@@ -80,6 +78,11 @@ struct SettingsView: View {
                 transaction.disablesAnimations = true
                 withTransaction(transaction) { path = [.birthdays] }
             }
+        }
+        // On the stack, not the first page: pushing Birthdays makes that
+        // page disappear, which isn't Settings closing.
+        .onDisappear {
+            router.settingsCanGoBack = false
         }
     }
 
