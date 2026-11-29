@@ -47,16 +47,13 @@ struct ContentView: View {
         .onChange(of: router.sheet?.id) {
             UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         }
-        .background {
-            // Measured without the keyboard: with it up, unfolded portrait
-            // is wider than the space left above it.
-            Color.clear
-                .ignoresSafeArea(.keyboard)
-                .onGeometryChange(for: Bool.self) { proxy in
-                    proxy.size.width > proxy.size.height
-                } action: { landscape in
-                    isLandscape = landscape
-                }
+        // Any size change (rotation, fold, the keyboard) re-checks the
+        // window's shape. The window, not this view: with the keyboard up,
+        // unfolded portrait leaves a space wider than it is tall.
+        .onGeometryChange(for: CGSize.self) { proxy in
+            proxy.size
+        } action: { size in
+            isLandscape = Self.windowIsLandscape(fallback: size)
         }
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.safeAreaInsets.trailing
@@ -184,6 +181,17 @@ struct ContentView: View {
                 .strokeBorder(Color(.separator), lineWidth: 1)
         }
         .padding([.vertical, .trailing], 12)
+    }
+
+    /// Whether the app's window is wider than tall, keyboard or not.
+    private static func windowIsLandscape(fallback size: CGSize) -> Bool {
+        let scene = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive } ?? UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        guard let bounds = (scene?.keyWindow ?? scene?.windows.first)?.bounds else {
+            return size.width > size.height
+        }
+        return bounds.width > bounds.height
     }
 
     /// A text taken off the list (Don't Send) leaves the side panel too,
