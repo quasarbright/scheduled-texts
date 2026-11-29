@@ -61,6 +61,11 @@ struct SettingsView: View {
             .onChange(of: path, initial: true) {
                 router.settingsCanGoBack = besideList && !path.isEmpty
             }
+            // Not on the first appearance: a rebuilt Settings starts with an
+            // empty path, which isn't the person going back.
+            .onChange(of: path) {
+                router.settingsOnBirthdays = path.contains(.birthdays)
+            }
             .onChange(of: besideList) {
                 router.settingsCanGoBack = besideList && !path.isEmpty
             }
@@ -72,7 +77,7 @@ struct SettingsView: View {
                 // "Turn On for Everyone", the Birthdays row beside the list,
                 // and closing a birthday text opened from there all start on
                 // Birthdays. Pushed after the first layout, without the slide.
-                guard router.turnOnBirthdaysWhenShown || router.openBirthdaysWhenShown else { return }
+                guard router.turnOnBirthdaysWhenShown || router.openBirthdaysWhenShown || router.settingsOnBirthdays else { return }
                 router.openBirthdaysWhenShown = false
                 try? await Task.sleep(for: .milliseconds(50))
                 var transaction = Transaction()

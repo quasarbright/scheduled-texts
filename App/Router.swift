@@ -100,6 +100,7 @@ final class Router: ObservableObject {
     }
 
     func open(_ route: Route) {
+        settingsOnBirthdays = false
         unsavedEdit = nil
         editorFocus = nil
         returnToBirthdays = false
@@ -162,6 +163,10 @@ final class Router: ObservableObject {
     /// Settings beside the list is past its first page, so the rail shows
     /// a Back button.
     @Published var settingsCanGoBack = false
+    /// Settings is on its Birthdays page. Rotating or folding moves
+    /// Settings between the side panel and a sheet, which builds it again;
+    /// it reopens on Birthdays from this.
+    var settingsOnBirthdays = false
     /// Bumped by the rail's Back button: Settings goes back one page.
     @Published var settingsBack = 0
 
@@ -170,6 +175,7 @@ final class Router: ObservableObject {
     @Published var turnOnBirthdaysWhenShown = false
 
     func close() {
+        settingsOnBirthdays = false
         unsavedEdit = nil
         editorFocus = nil
         returnToBirthdays = false
