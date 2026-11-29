@@ -10,26 +10,59 @@ struct DontSendDialog: ViewModifier {
     let store: MessageStore
     /// Runs after the text is skipped or deleted, for example to close a sheet.
     var onDone: () -> Void = {}
+    /// Ask with an alert even outside the side panel (the list's swipe in
+    /// the wide layout).
+    var wide = false
 
+    @Environment(\.besideList) private var besideList
+    @Environment(\.opensBesideList) private var opensBesideList
+
+    private var asAlert: Bool { wide || besideList || opensBesideList }
+
+    private func isPresented(asAlert: Bool) -> Binding<Bool> {
+        Binding(
+            get: { asking != nil && self.asAlert == asAlert },
+            set: { if !$0 { asking = nil } }
+        )
+    }
+
+    // An action sheet on the phone, like Calendar. On the iPhone Duo's wide
+    // layout that becomes a popover pointing at nothing, so it's an alert
+    // there. Both are always attached, so folding never rebuilds the screen.
     func body(content: Content) -> some View {
-        content.confirmationDialog(
-            "This text repeats",
-            isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }),
-            titleVisibility: .visible,
-            presenting: asking
-        ) { message in
-            Button("Skip This One") {
-                store.skip(id: message.id)
-                onDone()
+        content
+            .confirmationDialog(
+                "This text repeats",
+                isPresented: isPresented(asAlert: false),
+                titleVisibility: .visible,
+                presenting: asking
+            ) { message in
+                buttons(message)
+            } message: { message in
+                question(message)
             }
-            Button("Stop Repeating", role: .destructive) {
-                store.delete(id: message.id)
-                onDone()
+            .alert("This text repeats", isPresented: isPresented(asAlert: true), presenting: asking) { message in
+                buttons(message)
+            } message: { message in
+                question(message)
             }
-            Button("Cancel", role: .cancel) {}
-        } message: { message in
-            Text("\(message.repeatSummary() ?? ""). Skip only this one, or stop sending it?")
+    }
+
+    @ViewBuilder
+    private func buttons(_ message: ScheduledMessage) -> some View {
+        Button("Skip This One") {
+            store.skip(id: message.id)
+            onDone()
         }
+        Button("Stop Repeating", role: .destructive) {
+            store.delete(id: message.id)
+            onDone()
+        }
+        Button("Cancel", role: .cancel) {}
+    }
+
+    private func question(_ message: ScheduledMessage) -> Text {
+        Text("\(message.repeatSummary() ?? ""). Skip only this one, or stop sending it?")
     }
 }
 
@@ -37,9 +70,10 @@ extension View {
     func dontSendDialog(
         asking: Binding<ScheduledMessage?>,
         store: MessageStore,
-        onDone: @escaping () -> Void = {}
+        onDone: @escaping () -> Void = {},
+        wide: Bool = false
     ) -> some View {
-        modifier(DontSendDialog(asking: asking, store: store, onDone: onDone))
+        modifier(DontSendDialog(asking: asking, store: store, onDone: onDone, wide: wide))
     }
 }
 

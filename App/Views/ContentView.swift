@@ -80,7 +80,7 @@ struct ContentView: View {
             Button("Discard", role: .destructive) { router.open(route) }
             Button("Keep Editing", role: .cancel) {}
         }
-        .dontSendDialog(asking: $askingDontSend, store: store)
+        .dontSendDialog(asking: $askingDontSend, store: store, wide: besideList)
         .sheet(item: sheetBinding) { route in
             sheet(for: route)
         }
