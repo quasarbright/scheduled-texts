@@ -155,6 +155,10 @@ struct ContentView: View {
                 // Unfolding takes the sheet away to show its text beside the
                 // list; that isn't the person closing it.
                 if route == nil, besideList, router.sheet?.showsBesideList == true { return }
+                // Unfolding takes the sheet down before this view knows the
+                // screen is wide, but the window already does. That's the
+                // phone unfolding, not the person closing Settings.
+                if route == nil, router.sheet?.showsBesideList == true, Self.windowIsWide() { return }
                 // Unfolding can tear the sheet down before the layout knows
                 // it's wide. Swiping an editor with changes away is turned
                 // off, so a nil here with unsaved edits is that, not the
@@ -189,6 +193,16 @@ struct ContentView: View {
         // The whole column, top to bottom, with no card around it (Mike,
         // 2026-11-29: "just make this whole section the other column").
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
+    }
+
+    /// The window is an unfolded iPhone Duo held in landscape: regular
+    /// width and wider than tall. Read from UIKit, which knows about a fold
+    /// before SwiftUI's environment does.
+    private static func windowIsWide() -> Bool {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard let window = scenes.first?.keyWindow ?? scenes.first?.windows.first else { return false }
+        return window.traitCollection.horizontalSizeClass == .regular
+            && window.bounds.width > window.bounds.height
     }
 
     /// Whether the app's window is wider than tall, keyboard or not.
