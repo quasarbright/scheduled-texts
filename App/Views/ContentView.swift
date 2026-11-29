@@ -16,7 +16,125 @@ struct ContentView: View {
     @State private var searchText = ""
     @ObservedObject private var birthdays = BirthdayStore.shared
 
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    /// Wider than tall. With a regular width, that's an iPhone Duo unfolded
+    /// and held in landscape.
+    @State private var isLandscape = false
+    /// The text a row tap wants to open while the editor beside the list
+    /// has unsaved changes.
+    @State private var confirmingSwitch: Route?
+
+    /// The list with the open text beside it, like Mail on an iPad. Only on
+    /// a wide screen held sideways: unfolded portrait keeps the phone layout,
+    /// just wider (Mike, 2026-11-29).
+    private var besideList: Bool { sizeClass == .regular && isLandscape }
+
     var body: some View {
+        HStack(spacing: 0) {
+            listColumn
+                .frame(maxWidth: besideList ? 360 : .infinity)
+            if besideList {
+                detailPane
+            }
+        }
+        .background(Color(.systemGroupedBackground))
+        .onGeometryChange(for: Bool.self) { proxy in
+            proxy.size.width > proxy.size.height
+        } action: { landscape in
+            isLandscape = landscape
+        }
+        .confirmationDialog(
+            "Discard your changes?",
+            isPresented: Binding(get: { confirmingSwitch != nil }, set: { if !$0 { confirmingSwitch = nil } }),
+            titleVisibility: .visible,
+            presenting: confirmingSwitch
+        ) { route in
+            Button("Discard", role: .destructive) { router.open(route) }
+            Button("Keep Editing", role: .cancel) {}
+        }
+        .dontSendDialog(asking: $askingDontSend, store: store)
+        .sheet(item: sheetBinding) { route in
+            sheet(for: route)
+        }
+        .onOpenURL { url in
+            // Taps on the widgets.
+            switch DeepLink(url: url) {
+            case .list: router.close()
+            case .new: router.open(.new)
+            case .text(let id):
+                guard let message = store.message(id: id) else { router.close(); return }
+                router.open(message.isDue(at: Date()) ? .review(id) : .edit(id))
+            case nil: break
+            }
+        }
+        .onReceive(router.$pendingSend.compactMap { $0 }) { id in
+            router.pendingSend = nil
+            send(id)
+        }
+        .task {
+            await NotificationScheduler.requestAuthorization()
+            notificationsAllowed = await NotificationScheduler.isAuthorized()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task { notificationsAllowed = await NotificationScheduler.isAuthorized() }
+        }
+        .alert(
+            "This iPhone can't send texts",
+            isPresented: Binding(get: { unsendable != nil }, set: { if !$0 { unsendable = nil } }),
+            presenting: unsendable
+        ) { message in
+            Button("Copy Message") { UIPasteboard.general.string = message.body }
+            Button("OK", role: .cancel) {}
+        } message: { message in
+            Text("Messages isn't available here. You can copy the text and send it to \(message.displayRecipient) yourself.")
+        }
+    }
+
+    /// Texts that show beside the list aren't also shown as a sheet.
+    private var sheetBinding: Binding<Route?> {
+        Binding(
+            get: {
+                guard let route = router.sheet else { return nil }
+                return besideList && route.showsBesideList ? nil : route
+            },
+            set: { route in
+                // Unfolding takes the sheet away to show its text beside the
+                // list; that isn't the person closing it.
+                if route == nil, besideList, router.sheet?.showsBesideList == true { return }
+                router.sheet = route
+            }
+        )
+    }
+
+    /// The text picked in the list, shown beside it.
+    @ViewBuilder
+    private var detailPane: some View {
+        Group {
+            if let route = router.sheet, route.showsBesideList {
+                sheet(for: route)
+            } else {
+                ContentUnavailableView {
+                    Label("No Text Selected", systemImage: "text.bubble")
+                } description: {
+                    Text("Pick a text to send or change it.")
+                }
+            }
+        }
+        .id(router.sheet.flatMap { $0.showsBesideList ? $0.id : nil } ?? "none")
+        .environment(\.besideList, true)
+        .background(Color(.systemBackground))
+        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .padding([.vertical, .trailing], 12)
+    }
+
+    /// The text open beside the list, if any.
+    private var selectedID: UUID? {
+        guard besideList, let route = router.sheet, route.showsBesideList else { return nil }
+        return route.messageID
+    }
+
+    private var listColumn: some View {
         NavigationStack {
             // Re-render every 15 seconds so texts move from Scheduled to
             // Ready to Send when their time comes.
@@ -63,43 +181,6 @@ struct ContentView: View {
             }
         }
         .animation(.snappy, value: store.lastChange)
-        .dontSendDialog(asking: $askingDontSend, store: store)
-        .sheet(item: $router.sheet) { route in
-            sheet(for: route)
-        }
-        .onOpenURL { url in
-            // Taps on the widgets.
-            switch DeepLink(url: url) {
-            case .list: router.close()
-            case .new: router.open(.new)
-            case .text(let id):
-                guard let message = store.message(id: id) else { router.close(); return }
-                router.open(message.isDue(at: Date()) ? .review(id) : .edit(id))
-            case nil: break
-            }
-        }
-        .onReceive(router.$pendingSend.compactMap { $0 }) { id in
-            router.pendingSend = nil
-            send(id)
-        }
-        .task {
-            await NotificationScheduler.requestAuthorization()
-            notificationsAllowed = await NotificationScheduler.isAuthorized()
-        }
-        .onChange(of: scenePhase) { _, phase in
-            guard phase == .active else { return }
-            Task { notificationsAllowed = await NotificationScheduler.isAuthorized() }
-        }
-        .alert(
-            "This iPhone can't send texts",
-            isPresented: Binding(get: { unsendable != nil }, set: { if !$0 { unsendable = nil } }),
-            presenting: unsendable
-        ) { message in
-            Button("Copy Message") { UIPasteboard.general.string = message.body }
-            Button("OK", role: .cancel) {}
-        } message: { message in
-            Text("Messages isn't available here. You can copy the text and send it to \(message.displayRecipient) yourself.")
-        }
     }
 
     @ViewBuilder
@@ -183,12 +264,18 @@ struct ContentView: View {
     }
 
     private func row(_ message: ScheduledMessage, now: Date, route: Route) -> some View {
-        Button {
-            router.open(route)
+        let selected = selectedID == message.id
+        return Button {
+            if besideList, router.unsavedEdit != nil, !selected {
+                confirmingSwitch = route
+            } else {
+                router.open(route)
+            }
         } label: {
-            MessageRow(message: message, now: now)
+            MessageRow(message: message, now: now, selected: selected)
         }
         .buttonStyle(.plain)
+        .listRowBackground(selected ? Color.accentColor : Color(.secondarySystemGroupedBackground))
         .swipeActions(edge: .trailing) {
             // Not role: .destructive. A destructive swipe button makes the
             // list drop the row right away, before "This text repeats" is
@@ -305,6 +392,8 @@ private struct BottomBar: ViewModifier {
 struct MessageRow: View {
     let message: ScheduledMessage
     let now: Date
+    /// Open beside the list: white on the accent color.
+    var selected = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -323,7 +412,7 @@ struct MessageRow: View {
             }
             Text(message.body)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(selected ? AnyShapeStyle(.white.opacity(0.85)) : AnyShapeStyle(.secondary))
                 .lineLimit(2)
         }
         .padding(.vertical, 2)
@@ -334,6 +423,7 @@ struct MessageRow: View {
     private var name: some View {
         Text(message.displayRecipient)
             .font(.headline)
+            .foregroundStyle(selected ? Color.white : Color.primary)
             .lineLimit(1)
     }
 
@@ -347,7 +437,7 @@ struct MessageRow: View {
             Text(SendTimeFormat.string(for: message.sendAt, now: now))
         }
         .font(.subheadline)
-        .foregroundStyle(message.isDue(at: now) ? Color.orange : Color.secondary)
+        .foregroundStyle(selected ? Color.white : message.isDue(at: now) ? Color.orange : Color.secondary)
     }
 }
 

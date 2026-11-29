@@ -13,6 +13,24 @@ enum Route: Identifiable, Equatable {
     /// The prefilled system compose sheet.
     case send(UUID)
 
+    /// Texts opened from the list. On a wide screen (iPhone Duo unfolded,
+    /// landscape) these show beside the list instead of as a sheet.
+    var showsBesideList: Bool {
+        switch self {
+        case .review, .edit: return true
+        default: return false
+        }
+    }
+
+    /// The text this route is about, if any.
+    var messageID: UUID? {
+        switch self {
+        case .review(let id), .edit(let id), .send(let id): return id
+        case .draft(let message): return message.id
+        default: return nil
+        }
+    }
+
     var id: String {
         switch self {
         case .new: return "new"
@@ -37,7 +55,14 @@ final class Router: ObservableObject {
     /// sheet is UIKit, so the main view presents it instead of `sheet`.
     @Published var pendingSend: UUID?
 
+    /// An existing text's edits that aren't saved yet. Folding or unfolding
+    /// an iPhone Duo moves the editor between a sheet and the side of the
+    /// list, which builds a new editor; it starts from these so nothing
+    /// typed is lost.
+    var unsavedEdit: ScheduledMessage?
+
     func open(_ route: Route) {
+        unsavedEdit = nil
         switch route {
         case .send(let id):
             returnAfterEdit = nil
@@ -54,6 +79,7 @@ final class Router: ObservableObject {
 
     /// Opens the editor from "Send this text?".
     func editFromReview(_ id: UUID) {
+        unsavedEdit = nil
         returnAfterEdit = id
         sheet = .edit(id)
     }
@@ -61,6 +87,7 @@ final class Router: ObservableObject {
     /// Closes the editor. Goes back to "Send this text?" if that's where it
     /// was opened from and the text is still due.
     func closeEditor(stillDue: Bool) {
+        unsavedEdit = nil
         let back = returnAfterEdit
         returnAfterEdit = nil
         if let back, stillDue {
@@ -75,6 +102,7 @@ final class Router: ObservableObject {
     @Published var turnOnBirthdaysWhenShown = false
 
     func close() {
+        unsavedEdit = nil
         returnAfterEdit = nil
         sheet = nil
     }

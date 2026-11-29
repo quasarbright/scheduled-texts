@@ -38,7 +38,11 @@ struct MessageEditorView: View {
         self.existing = existing
         self.onClose = onClose
         self.template = template
-        let source = existing ?? template
+        // Edits typed before a fold or unfold moved the editor.
+        let resumed = Router.shared.unsavedEdit.flatMap { edit in
+            existing.map { $0.id == edit.id } == true ? edit : nil
+        }
+        let source = resumed ?? existing ?? template
         id = source?.id ?? UUID()
         if let source, let name = source.recipientName {
             _recipient = State(initialValue: ChosenRecipient(
@@ -184,6 +188,12 @@ struct MessageEditorView: View {
             }
             .dontSendDialog(asking: $askingDontSend, store: store) {
                 close()
+            }
+            .onChange(of: draft, initial: true) { _, draft in
+                // Only an existing text moves between a sheet and the side
+                // of the list; a new one always stays a sheet.
+                guard existing != nil, onClose == nil else { return }
+                router.unsavedEdit = hasChanges ? draft : nil
             }
             .onAppear {
                 directory.refresh()

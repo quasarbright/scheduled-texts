@@ -10,6 +10,7 @@ struct ReviewView: View {
     @EnvironmentObject private var router: Router
 
     @State private var askingDontSend: ScheduledMessage?
+    @Environment(\.besideList) private var besideList
 
     var body: some View {
         NavigationStack {
@@ -96,6 +97,8 @@ struct ReviewView: View {
                     .buttonStyle(.bordered)
                 }
                 .controlSize(.large)
+                // Phone-width buttons, even on the iPhone Duo's inner screen.
+                .frame(maxWidth: 400)
             }
             .padding()
             .dontSendDialog(asking: $askingDontSend, store: store) {
@@ -104,10 +107,14 @@ struct ReviewView: View {
             .navigationTitle("Send this text?")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    // Leaves the text in Ready to Send. Remind Me Later is the
-                    // way to be asked again.
-                    Button("Close") { router.close() }
+                // Beside the list there's nothing to close: tapping another
+                // text moves on.
+                if !besideList {
+                    ToolbarItem(placement: .cancellationAction) {
+                        // Leaves the text in Ready to Send. Remind Me Later is the
+                        // way to be asked again.
+                        Button("Close") { router.close() }
+                    }
                 }
             }
         }
@@ -115,4 +122,9 @@ struct ReviewView: View {
         // room for the message you're deciding on.
         .presentationDetents([.large])
     }
+}
+
+extension EnvironmentValues {
+    /// Shown beside the list on a wide screen instead of as a sheet.
+    @Entry var besideList = false
 }
