@@ -43,10 +43,11 @@ struct ContentView: View {
         } action: { landscape in
             isLandscape = landscape
         }
-        .confirmationDialog(
+        // An alert, not a confirmation dialog: on the wide screen a dialog
+        // turns into a popover pointing at nothing, with no Keep Editing.
+        .alert(
             "Discard your changes?",
             isPresented: Binding(get: { confirmingSwitch != nil }, set: { if !$0 { confirmingSwitch = nil } }),
-            titleVisibility: .visible,
             presenting: confirmingSwitch
         ) { route in
             Button("Discard", role: .destructive) { router.open(route) }
@@ -128,8 +129,14 @@ struct ContentView: View {
         }
         .id(router.sheet.flatMap { $0.showsBesideList ? $0.id : nil } ?? "none")
         .environment(\.besideList, true)
+        // The editor's form is gray like the page, so the pane gets an edge
+        // of its own to read as one card beside the list.
         .background(Color(.systemBackground))
         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .strokeBorder(Color(.separator), lineWidth: 1)
+        }
         .padding([.vertical, .trailing], 12)
     }
 
