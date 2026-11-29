@@ -42,6 +42,10 @@ struct ContentView: View {
                 detailPane
             }
         }
+        // Beside the list, both columns fade softly under their titles
+        // instead of the list growing a hard frosted band with an edge line
+        // that the panel doesn't have.
+        .modifier(SoftScrollEdges(enabled: besideList))
         // Under the keyboard's area too, so a moment of keyboard inset
         // never shows a white strip below the side panel.
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
@@ -607,6 +611,18 @@ private struct RailSettingsButton: View {
         .modifier(RoundGlass())
         .accessibilityLabel("Settings")
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+private struct SoftScrollEdges: ViewModifier {
+    let enabled: Bool
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *), enabled {
+            content.scrollEdgeEffectStyle(.soft, for: .all)
+        } else {
+            content
+        }
     }
 }
 
