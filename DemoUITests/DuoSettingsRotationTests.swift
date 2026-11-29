@@ -34,6 +34,15 @@ final class DuoSettingsRotationTests: XCTestCase {
 
         XCUIDevice.shared.orientation = .portrait
         sleep(2)
+        // XCUIDevice's orientation doesn't rotate the Duo simulator's inner
+        // screen (the window stays 951x669 for every orientation), so
+        // without this the test passed on the broken code too. The red and
+        // green for this bug were checked by hand with the Simulator's
+        // rotate (2026-11-29); on a device where rotation takes, this runs.
+        let window = app.windows.firstMatch.frame
+        if window.width > window.height {
+            throw XCTSkip("XCUIDevice can't rotate this screen; check Settings > Birthdays through rotation by hand")
+        }
         XCTAssertTrue(birthdaySwitch.waitForExistence(timeout: 5), "Rotating to portrait left Birthdays")
 
         XCUIDevice.shared.orientation = .landscapeLeft
