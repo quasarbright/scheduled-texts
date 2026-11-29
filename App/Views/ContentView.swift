@@ -36,6 +36,9 @@ struct ContentView: View {
                 .environment(\.opensBesideList, besideList)
                 .frame(maxWidth: besideList ? 360 : .infinity)
             if besideList {
+                // One hairline between the columns, like Mail.
+                Divider()
+                    .ignoresSafeArea()
                 detailPane
             }
         }
@@ -172,15 +175,9 @@ struct ContentView: View {
         }
         .id(router.sheet.flatMap { $0.showsBesideList ? $0.id : nil } ?? "none")
         .environment(\.besideList, true)
-        // The editor's form is gray like the page, so the pane gets an edge
-        // of its own to read as one card beside the list.
-        .background(Color(.systemBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .strokeBorder(Color(.separator), lineWidth: 1)
-        }
-        .padding([.vertical, .trailing], 12)
+        // The whole column, top to bottom, with no card around it (Mike,
+        // 2026-11-29: "just make this whole section the other column").
+        .background(Color(.systemGroupedBackground).ignoresSafeArea())
     }
 
     /// Whether the app's window is wider than tall, keyboard or not.
