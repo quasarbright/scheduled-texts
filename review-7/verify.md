@@ -30,3 +30,7 @@ Duo simulator unfolded landscape, light, seeded data, unless noted.
 | 8-folded-landscape-review | Problem: Send this text? squeezes the message bubble to a thin clipped strip behind the four buttons. The buttons are reachable; the message can't be read. Only the details scroll, and the fixed buttons leave that area about 45 pt tall. Likely fix: in ReviewView, use the scroll-everything layout (the accessibility-size branch) when the vertical size class is compact. |
 | 9-iphone18pro-landscape-list | One column, no split. Edit sheet fine. |
 | (no shot) | Rotating to portrait mid-edit kept the unsaved text; Cancel then asked Discard your changes?. Settings and Birthdays sheets fine in folded landscape. Unfolded portrait still the phone layout; unfolded landscape still splits. |
+
+## Fix check: 3201584
+
+Send this text? on the folded Duo in landscape now shows the whole message and the Scheduled for line, with the buttons below it in the same scroll (8b-folded-landscape-review-fixed). Scrolling down reaches Edit and Don't Send (8c-folded-landscape-review-scrolled). Folded portrait and unfolded portrait keep the buttons pinned at the bottom as before; the unfolded landscape panel is unchanged.
