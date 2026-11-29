@@ -12,14 +12,16 @@ struct ReviewView: View {
     @State private var askingDontSend: ScheduledMessage?
     @Environment(\.besideList) private var besideList
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     var body: some View {
         NavigationStack {
             Group {
-                if typeSize.isAccessibilitySize {
-                    // At the largest text sizes the buttons alone fill the
-                    // screen, so they scroll with the message instead of
-                    // squeezing it to one line.
+                if typeSize.isAccessibilitySize || verticalSizeClass == .compact {
+                    // At the largest text sizes, or on a phone turned
+                    // sideways, the buttons alone fill the screen, so they
+                    // scroll with the message instead of squeezing it to a
+                    // sliver.
                     ScrollView {
                         VStack(spacing: 24) {
                             details
