@@ -258,11 +258,18 @@ struct MessageEditorView: View {
                         saveDraft()
                         if let onClose {
                             onClose()
+                        } else if besideList {
+                            // Beside the list the saved text stays open,
+                            // like Mail (Mike, 2026-11-29).
+                            router.reopenAfterSave(id)
                         } else {
                             router.closeEditor(stillDue: draft.isDue(at: Date()))
                         }
                     }
-                    .disabled(!draft.isValid)
+                    // Beside the list, nothing to save until something
+                    // changes. A filled-in new text ("Schedule for Kate")
+                    // can be saved as it is.
+                    .disabled(!draft.isValid || (besideList && existing != nil && !hasChanges))
                 }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()

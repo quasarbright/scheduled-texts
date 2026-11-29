@@ -150,6 +150,18 @@ final class Router: ObservableObject {
         }
     }
 
+    /// Bumped to build the editor beside the list again from the saved text.
+    @Published var editorGeneration = 0
+
+    /// Saved beside the list: the text stays open in a fresh editor, with
+    /// nothing unsaved. Where Cancel goes back to is kept.
+    func reopenAfterSave(_ id: UUID) {
+        unsavedEdit = nil
+        editorFocus = nil
+        editorGeneration += 1
+        sheet = .edit(id)
+    }
+
     /// A birthday text opened from the Birthdays page in Settings beside the
     /// list: closing its editor goes back to that page.
     var returnToBirthdays = false

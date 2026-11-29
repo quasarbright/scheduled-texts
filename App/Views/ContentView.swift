@@ -192,7 +192,7 @@ struct ContentView: View {
                 .background(Color(.systemGroupedBackground))
             }
         }
-        .id(router.sheet.flatMap { $0.showsBesideList ? $0.id : nil } ?? "none")
+        .id((router.sheet.flatMap { $0.showsBesideList ? $0.id : nil } ?? "none") + "-\(router.editorGeneration)")
         .environment(\.besideList, true)
         // The whole column, top to bottom, with no card around it (Mike,
         // 2026-11-29: "just make this whole section the other column").
