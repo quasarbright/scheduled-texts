@@ -5,13 +5,10 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject private var router: Router
     @ObservedObject private var birthdays = BirthdayStore.shared
-    /// Opens straight on Birthdays when asked to. Set before the first
-    /// layout: pushing it on appear laid the page out too wide in the side
-    /// panel, clipping its cards.
-    @State private var path: [SettingsPage] = {
-        let router = Router.shared
-        return router.turnOnBirthdaysWhenShown || router.openBirthdaysWhenShown ? [.birthdays] : []
-    }()
+    /// Starts empty. A Birthdays page that's already pushed when the stack
+    /// first lays out comes out too wide in the side panel, clipping its
+    /// cards; pushing it a moment later lays it out right.
+    @State private var path: [SettingsPage] = []
     @Environment(\.besideList) private var besideList
 
     enum SettingsPage: Hashable { case birthdays }
@@ -53,10 +50,17 @@ struct SettingsView: View {
             .onChange(of: router.settingsToRoot) { path = [] }
             .onAppear {
                 birthdays.refresh()
+            }
+            .task {
                 // "Turn On for Everyone", the Birthdays row beside the list,
                 // and closing a birthday text opened from there all start on
-                // Birthdays (see `path`).
+                // Birthdays. Pushed after the first layout, without the slide.
+                guard router.turnOnBirthdaysWhenShown || router.openBirthdaysWhenShown else { return }
                 router.openBirthdaysWhenShown = false
+                try? await Task.sleep(for: .milliseconds(50))
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) { path = [.birthdays] }
             }
         }
     }
