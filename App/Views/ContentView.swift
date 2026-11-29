@@ -65,15 +65,26 @@ struct ContentView: View {
         }
         .overlay(alignment: .topTrailing) {
             if besideList {
-                RailSettingsButton(selected: router.sheet == .settings) {
-                    if router.sheet == .settings {
-                        // Already open: back to its first page, or closed
-                        // from there.
-                        router.settingsToRoot += 1
-                    } else {
-                        router.openAsking(.settings, besideList: true)
+                VStack(spacing: 12) {
+                    RailSettingsButton(selected: router.sheet == .settings) {
+                        if router.sheet == .settings {
+                            // Already open: back to its first page, or closed
+                            // from there.
+                            router.settingsToRoot += 1
+                        } else {
+                            router.openAsking(.settings, besideList: true)
+                        }
+                    }
+                    // Settings' Back lives on the rail too, under the gear,
+                    // instead of in the panel's top corner (Mike, 2026-11-29).
+                    if router.sheet == .settings && router.settingsCanGoBack {
+                        RailButton(systemImage: "chevron.backward", label: "Back") {
+                            router.settingsBack += 1
+                        }
+                        .transition(.opacity)
                     }
                 }
+                .animation(.snappy, value: router.settingsCanGoBack)
                 // Centered in the rail iOS keeps on the right edge, under
                 // the clock, where the toolbar buttons sat before the split.
                 .frame(width: max(railWidth, 56))
@@ -529,6 +540,28 @@ struct MessageRow: View {
         }
         .font(.subheadline)
         .foregroundStyle(selected ? Color.white : message.isDue(at: now) ? Color.orange : Color.secondary)
+    }
+}
+
+/// A plain round button on the right rail, like the system's toolbar
+/// buttons.
+private struct RailButton: View {
+    let systemImage: String
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.title3)
+                .foregroundStyle(Color.primary)
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                .frame(width: 48, height: 48)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .modifier(RoundGlass())
+        .accessibilityLabel(label)
     }
 }
 

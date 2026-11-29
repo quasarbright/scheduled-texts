@@ -159,6 +159,11 @@ final class Router: ObservableObject {
     var openBirthdaysWhenShown = false
     /// Bumped to send open Settings back to its first page.
     @Published var settingsToRoot = 0
+    /// Settings beside the list is past its first page, so the rail shows
+    /// a Back button.
+    @Published var settingsCanGoBack = false
+    /// Bumped by the rail's Back button: Settings goes back one page.
+    @Published var settingsBack = 0
 
     /// Set by "Turn On for Everyone": Settings opens and flips the switch
     /// on where you can see it.

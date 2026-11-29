@@ -38,6 +38,8 @@ struct SettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: SettingsPage.self) { _ in
                 BirthdaysView()
+                    // Beside the list, Back is on the rail.
+                    .navigationBarBackButtonHidden(besideList)
             }
             .toolbar {
                 // Beside the list there's nothing to close.
@@ -51,6 +53,18 @@ struct SettingsView: View {
                 // The rail's gear: back to the first page, and from there,
                 // closed.
                 if path.isEmpty { router.close() } else { path = [] }
+            }
+            .onChange(of: router.settingsBack) {
+                if !path.isEmpty { path.removeLast() }
+            }
+            .onChange(of: path, initial: true) {
+                router.settingsCanGoBack = besideList && !path.isEmpty
+            }
+            .onChange(of: besideList) {
+                router.settingsCanGoBack = besideList && !path.isEmpty
+            }
+            .onDisappear {
+                router.settingsCanGoBack = false
             }
             .onAppear {
                 birthdays.refresh()
