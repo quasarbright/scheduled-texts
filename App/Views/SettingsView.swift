@@ -28,6 +28,7 @@ struct SettingsView: View {
                             }
                         }
                     }
+                    .accessibilityIdentifier("settings.birthdays")
                 } header: {
                     Text("Birthday Texts")
                 } footer: {
