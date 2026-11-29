@@ -20,6 +20,9 @@ struct ContentView: View {
     /// Wider than tall. With a regular width, that's an iPhone Duo unfolded
     /// and held in landscape.
     @State private var isLandscape = false
+    /// The strip on the right edge where iOS puts the clock on the iPhone
+    /// Duo's inner screen.
+    @State private var railWidth: CGFloat = 0
 
     /// The list with the open text beside it, like Mail on an iPad. Only on
     /// a wide screen held sideways: unfolded portrait keeps the phone layout,
@@ -41,6 +44,23 @@ struct ContentView: View {
             proxy.size.width > proxy.size.height
         } action: { landscape in
             isLandscape = landscape
+        }
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.safeAreaInsets.trailing
+        } action: { inset in
+            railWidth = inset
+        }
+        .overlay(alignment: .topTrailing) {
+            if besideList {
+                RailSettingsButton {
+                    router.openAsking(.settings, besideList: true)
+                }
+                // Centered in the rail iOS keeps on the right edge, under
+                // the clock, where the toolbar buttons sat before the split.
+                .frame(width: max(railWidth, 56))
+                .padding(.top, 120)
+                .ignoresSafeArea(edges: .trailing)
+            }
         }
         // An alert, not a confirmation dialog: on the wide screen a dialog
         // turns into a popover pointing at nothing, with no Keep Editing.
@@ -154,11 +174,15 @@ struct ContentView: View {
             }
             .navigationTitle("Scheduled Texts")
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        router.open(.settings)
-                    } label: {
-                        Label("Settings", systemImage: "gearshape")
+                // In the wide layout Settings sits on the right rail instead,
+                // next to the side panel it opens in.
+                if !besideList {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            router.open(.settings)
+                        } label: {
+                            Label("Settings", systemImage: "gearshape")
+                        }
                     }
                 }
             }
@@ -224,7 +248,7 @@ struct ContentView: View {
                         },
                         turnOnForEveryone: {
                             router.turnOnBirthdaysWhenShown = true
-                            router.open(.settings)
+                            router.openAsking(.settings, besideList: besideList)
                         },
                         dismiss: {
                             withAnimation { birthdays.dismissPrompt(prompt.contact, day: prompt.day) }
@@ -445,6 +469,34 @@ struct MessageRow: View {
         }
         .font(.subheadline)
         .foregroundStyle(selected ? Color.white : message.isDue(at: now) ? Color.orange : Color.secondary)
+    }
+}
+
+/// Settings on the right rail of the wide layout, a round button like the
+/// system's own toolbar buttons.
+private struct RailSettingsButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "gearshape")
+                .font(.title3)
+                .frame(width: 48, height: 48)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .modifier(RoundGlass())
+        .accessibilityLabel("Settings")
+    }
+}
+
+private struct RoundGlass: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content.glassEffect(.regular.interactive(), in: .circle)
+        } else {
+            content.background(.regularMaterial, in: Circle())
+        }
     }
 }
 

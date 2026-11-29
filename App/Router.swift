@@ -17,7 +17,7 @@ enum Route: Identifiable, Equatable {
     /// landscape) these show beside the list instead of as a sheet.
     var showsBesideList: Bool {
         switch self {
-        case .review, .edit, .new, .draft: return true
+        case .review, .edit, .new, .draft, .settings: return true
         default: return false
         }
     }
@@ -81,6 +81,7 @@ final class Router: ObservableObject {
 
     func open(_ route: Route) {
         unsavedEdit = nil
+        returnToBirthdays = false
         switch route {
         case .send(let id):
             returnAfterEdit = nil
@@ -106,6 +107,12 @@ final class Router: ObservableObject {
     /// was opened from and the text is still due.
     func closeEditor(stillDue: Bool) {
         unsavedEdit = nil
+        if returnToBirthdays {
+            returnToBirthdays = false
+            openBirthdaysWhenShown = true
+            sheet = .settings
+            return
+        }
         let back = returnAfterEdit
         returnAfterEdit = nil
         if let back, stillDue {
@@ -115,12 +122,19 @@ final class Router: ObservableObject {
         }
     }
 
+    /// A birthday text opened from the Birthdays page in Settings beside the
+    /// list: closing its editor goes back to that page.
+    var returnToBirthdays = false
+    /// Settings opens straight on its Birthdays page.
+    var openBirthdaysWhenShown = false
+
     /// Set by "Turn On for Everyone": Settings opens and flips the switch
     /// on where you can see it.
     @Published var turnOnBirthdaysWhenShown = false
 
     func close() {
         unsavedEdit = nil
+        returnToBirthdays = false
         returnAfterEdit = nil
         sheet = nil
     }

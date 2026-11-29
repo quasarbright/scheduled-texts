@@ -6,6 +6,7 @@ struct SettingsView: View {
     @EnvironmentObject private var router: Router
     @ObservedObject private var birthdays = BirthdayStore.shared
     @State private var path: [SettingsPage] = []
+    @Environment(\.besideList) private var besideList
 
     enum SettingsPage: Hashable { case birthdays }
 
@@ -36,15 +37,22 @@ struct SettingsView: View {
                 BirthdaysView()
             }
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { router.close() }
+                // Beside the list there's nothing to close.
+                if !besideList {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { router.close() }
+                    }
                 }
             }
             .onAppear {
                 birthdays.refresh()
                 // "Turn On for Everyone" goes straight to Birthdays, which
-                // flips the switch where you can see it.
-                if router.turnOnBirthdaysWhenShown { path = [.birthdays] }
+                // flips the switch where you can see it. So does closing a
+                // birthday text opened from there beside the list.
+                if router.turnOnBirthdaysWhenShown || router.openBirthdaysWhenShown {
+                    router.openBirthdaysWhenShown = false
+                    path = [.birthdays]
+                }
             }
         }
     }
@@ -75,6 +83,8 @@ struct BirthdaysView: View {
     /// The birthday text open in the editor.
     @State private var editing: ScheduledMessage?
     @Environment(\.opensBesideList) private var opensBesideList
+    /// This page is in Settings, shown beside the list.
+    @Environment(\.besideList) private var inSidePanel
 
     var body: some View {
         let now = Date()
@@ -222,6 +232,11 @@ struct BirthdaysView: View {
                     if opensBesideList {
                         // Wide layout: the editor goes beside this list.
                         router.openAsking(.edit(text.id), besideList: true)
+                    } else if inSidePanel {
+                        // Settings is in the side panel: the editor takes
+                        // its place, and closing it comes back here.
+                        router.open(.edit(text.id))
+                        router.returnToBirthdays = true
                     } else {
                         editing = text
                     }
