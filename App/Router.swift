@@ -98,7 +98,6 @@ final class Router: ObservableObject {
         // As a sheet, the editor covers the list; a tap that lands while
         // it's still sliding up doesn't throw its edits away.
     }
-    }
 
     func open(_ route: Route) {
         unsavedEdit = nil
