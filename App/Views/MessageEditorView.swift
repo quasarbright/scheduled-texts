@@ -39,8 +39,10 @@ struct MessageEditorView: View {
         self.onClose = onClose
         self.template = template
         // Edits typed before a fold or unfold moved the editor.
-        let resumed = Router.shared.unsavedEdit.flatMap { edit in
-            existing.map { $0.id == edit.id } == true ? edit : nil
+        let router = Router.shared
+        let resumed = router.unsavedEdit.flatMap { edit -> ScheduledMessage? in
+            if let key = existing?.id ?? template?.id { return key == edit.id ? edit : nil }
+            return router.unsavedEditIsNewText ? edit : nil
         }
         let source = resumed ?? existing ?? template
         id = source?.id ?? UUID()
@@ -190,10 +192,11 @@ struct MessageEditorView: View {
                 close()
             }
             .onChange(of: draft, initial: true) { _, draft in
-                // Only an existing text moves between a sheet and the side
-                // of the list; a new one always stays a sheet.
-                guard existing != nil, onClose == nil else { return }
+                // Kept so a fold or unfold, which moves the editor between a
+                // sheet and the side of the list, doesn't lose it.
+                guard onClose == nil else { return }
                 router.unsavedEdit = hasChanges ? draft : nil
+                router.unsavedEditIsNewText = existing == nil && template == nil
             }
             .onAppear {
                 directory.refresh()

@@ -74,6 +74,7 @@ struct BirthdaysView: View {
     @FocusState private var editingMessage: Bool
     /// The birthday text open in the editor.
     @State private var editing: ScheduledMessage?
+    @Environment(\.opensBesideList) private var opensBesideList
 
     var body: some View {
         let now = Date()
@@ -218,7 +219,12 @@ struct BirthdaysView: View {
             // off), it flips the switch instead.
             Button {
                 if let text {
-                    editing = text
+                    if opensBesideList {
+                        // Wide layout: the editor goes beside this list.
+                        router.openAsking(.edit(text.id), besideList: true)
+                    } else {
+                        editing = text
+                    }
                 } else {
                     withAnimation { birthdays.setIncluded(contact.id, !included) }
                 }

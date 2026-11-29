@@ -20,9 +20,6 @@ struct ContentView: View {
     /// Wider than tall. With a regular width, that's an iPhone Duo unfolded
     /// and held in landscape.
     @State private var isLandscape = false
-    /// The text a row tap wants to open while the editor beside the list
-    /// has unsaved changes.
-    @State private var confirmingSwitch: Route?
 
     /// The list with the open text beside it, like Mail on an iPad. Only on
     /// a wide screen held sideways: unfolded portrait keeps the phone layout,
@@ -32,6 +29,8 @@ struct ContentView: View {
     var body: some View {
         HStack(spacing: 0) {
             listColumn
+                // The Birthdays page pushed here opens its texts beside it.
+                .environment(\.opensBesideList, besideList)
                 .frame(maxWidth: besideList ? 360 : .infinity)
             if besideList {
                 detailPane
@@ -47,8 +46,8 @@ struct ContentView: View {
         // turns into a popover pointing at nothing, with no Keep Editing.
         .alert(
             "Discard your changes?",
-            isPresented: Binding(get: { confirmingSwitch != nil }, set: { if !$0 { confirmingSwitch = nil } }),
-            presenting: confirmingSwitch
+            isPresented: Binding(get: { router.confirmingDiscard != nil }, set: { if !$0 { router.confirmingDiscard = nil } }),
+            presenting: router.confirmingDiscard
         ) { route in
             Button("Discard", role: .destructive) { router.open(route) }
             Button("Keep Editing", role: .cancel) {}
@@ -168,7 +167,7 @@ struct ContentView: View {
             .modifier(BottomBar(
                 searchText: $searchText,
                 searchable: !store.queue.isEmpty,
-                compose: { router.open(.new) }
+                compose: { router.openAsking(.new, besideList: besideList) }
             ))
             // Pinned to the screen, outside the scrolling list, so it shows
             // however long the list is or wherever it's scrolled. Inside the
@@ -220,7 +219,7 @@ struct ContentView: View {
                         day: prompt.day,
                         schedule: {
                             if let text = BirthdayPlanner.handmadeText(for: prompt.contact, settings: birthdays.settings, now: Date()) {
-                                router.open(.draft(text))
+                                router.openAsking(.draft(text), besideList: besideList)
                             }
                         },
                         turnOnForEveryone: {
@@ -278,11 +277,7 @@ struct ContentView: View {
     private func row(_ message: ScheduledMessage, now: Date, route: Route) -> some View {
         let selected = selectedID == message.id
         return Button {
-            if besideList, router.unsavedEdit != nil, selectedID != nil, !selected {
-                confirmingSwitch = route
-            } else {
-                router.open(route)
-            }
+            router.openAsking(route, besideList: besideList)
         } label: {
             MessageRow(message: message, now: now, selected: selected)
         }

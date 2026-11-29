@@ -127,4 +127,7 @@ struct ReviewView: View {
 extension EnvironmentValues {
     /// Shown beside the list on a wide screen instead of as a sheet.
     @Entry var besideList = false
+    /// This screen sits in the list column of the wide layout, so the texts
+    /// it opens go beside it, not in a sheet.
+    @Entry var opensBesideList = false
 }

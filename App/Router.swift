@@ -13,11 +13,11 @@ enum Route: Identifiable, Equatable {
     /// The prefilled system compose sheet.
     case send(UUID)
 
-    /// Texts opened from the list. On a wide screen (iPhone Duo unfolded,
+    /// Texts opened from the list, and new ones. On a wide screen (iPhone Duo unfolded,
     /// landscape) these show beside the list instead of as a sheet.
     var showsBesideList: Bool {
         switch self {
-        case .review, .edit: return true
+        case .review, .edit, .new, .draft: return true
         default: return false
         }
     }
@@ -60,6 +60,24 @@ final class Router: ObservableObject {
     /// list, which builds a new editor; it starts from these so nothing
     /// typed is lost.
     var unsavedEdit: ScheduledMessage?
+    /// The unsaved edits are a brand-new text (New Text), not one already
+    /// in the list.
+    var unsavedEditIsNewText = false
+
+    /// A text waiting to open beside the list once the person says the
+    /// editor's unsaved changes can go.
+    @Published var confirmingDiscard: Route?
+
+    /// Opens a route that may take over the side of the list. If the editor
+    /// there has unsaved changes, asks first instead.
+    func openAsking(_ route: Route, besideList: Bool) {
+        if besideList, route.showsBesideList, unsavedEdit != nil,
+           let current = sheet, current.showsBesideList, current.id != route.id {
+            confirmingDiscard = route
+        } else {
+            open(route)
+        }
+    }
 
     func open(_ route: Route) {
         unsavedEdit = nil
