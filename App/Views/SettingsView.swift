@@ -5,7 +5,13 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject private var router: Router
     @ObservedObject private var birthdays = BirthdayStore.shared
-    @State private var path: [SettingsPage] = []
+    /// Opens straight on Birthdays when asked to. Set before the first
+    /// layout: pushing it on appear laid the page out too wide in the side
+    /// panel, clipping its cards.
+    @State private var path: [SettingsPage] = {
+        let router = Router.shared
+        return router.turnOnBirthdaysWhenShown || router.openBirthdaysWhenShown ? [.birthdays] : []
+    }()
     @Environment(\.besideList) private var besideList
 
     enum SettingsPage: Hashable { case birthdays }
@@ -46,13 +52,10 @@ struct SettingsView: View {
             }
             .onAppear {
                 birthdays.refresh()
-                // "Turn On for Everyone" goes straight to Birthdays, which
-                // flips the switch where you can see it. So does closing a
-                // birthday text opened from there beside the list.
-                if router.turnOnBirthdaysWhenShown || router.openBirthdaysWhenShown {
-                    router.openBirthdaysWhenShown = false
-                    path = [.birthdays]
-                }
+                // "Turn On for Everyone", the Birthdays row beside the list,
+                // and closing a birthday text opened from there all start on
+                // Birthdays (see `path`).
+                router.openBirthdaysWhenShown = false
             }
         }
     }

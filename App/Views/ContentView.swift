@@ -59,6 +59,9 @@ struct ContentView: View {
                 // the clock, where the toolbar buttons sat before the split.
                 .frame(width: max(railWidth, 56))
                 .padding(.top, 120)
+                // The clock column sits a little left of the inset's middle
+                // (measured on the Duo simulator).
+                .offset(x: -6)
                 .ignoresSafeArea(edges: .trailing)
             }
         }
@@ -271,10 +274,25 @@ struct ContentView: View {
                         row(message, now: now, route: .edit(message.id))
                     }
                     if let next = birthdayTexts.first {
-                        NavigationLink {
-                            BirthdaysView()
-                        } label: {
-                            BirthdaysRow(count: birthdayTexts.count, next: next, now: now)
+                        if besideList {
+                            // Wide layout: the one Birthdays page is the one
+                            // in Settings, beside the list, so the same page
+                            // never shows in both columns.
+                            Button {
+                                router.openBirthdaysWhenShown = true
+                                router.openAsking(.settings, besideList: true)
+                            } label: {
+                                BirthdaysRow(count: birthdayTexts.count, next: next, now: now)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        } else {
+                            NavigationLink {
+                                BirthdaysView()
+                            } label: {
+                                BirthdaysRow(count: birthdayTexts.count, next: next, now: now)
+                            }
                         }
                     }
                 }
