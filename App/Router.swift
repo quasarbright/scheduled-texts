@@ -25,6 +25,14 @@ enum Route: Identifiable, Equatable {
         }
     }
 
+    /// New Text or the editor, the screens with edits to lose.
+    var isEditor: Bool {
+        switch self {
+        case .new, .draft, .edit: return true
+        default: return false
+        }
+    }
+
     /// The text this route is about, if any.
     var messageID: UUID? {
         switch self {
@@ -78,12 +86,18 @@ final class Router: ObservableObject {
     /// Opens a route that may take over the side of the list. If the editor
     /// there has unsaved changes, asks first instead.
     func openAsking(_ route: Route, besideList: Bool) {
-        if besideList, route.showsBesideList, unsavedEdit != nil,
-           let current = sheet, current.showsBesideList, current.id != route.id {
-            confirmingDiscard = route
-        } else {
+        // Only an editor that's showing has edits to lose: a leftover
+        // unsavedEdit under "Send this text?" or Settings never asks.
+        guard unsavedEdit != nil, let current = sheet, current.isEditor, current.id != route.id else {
             open(route)
+            return
         }
+        if besideList, route.showsBesideList {
+            confirmingDiscard = route
+        }
+        // As a sheet, the editor covers the list; a tap that lands while
+        // it's still sliding up doesn't throw its edits away.
+    }
     }
 
     func open(_ route: Route) {

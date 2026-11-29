@@ -47,10 +47,16 @@ struct ContentView: View {
         .onChange(of: router.sheet?.id) {
             UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         }
-        .onGeometryChange(for: Bool.self) { proxy in
-            proxy.size.width > proxy.size.height
-        } action: { landscape in
-            isLandscape = landscape
+        .background {
+            // Measured without the keyboard: with it up, unfolded portrait
+            // is wider than the space left above it.
+            Color.clear
+                .ignoresSafeArea(.keyboard)
+                .onGeometryChange(for: Bool.self) { proxy in
+                    proxy.size.width > proxy.size.height
+                } action: { landscape in
+                    isLandscape = landscape
+                }
         }
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.safeAreaInsets.trailing
@@ -81,7 +87,7 @@ struct ContentView: View {
         // An alert, not a confirmation dialog: on the wide screen a dialog
         // turns into a popover pointing at nothing, with no Keep Editing.
         .alert(
-            "Discard your changes?",
+            router.unsavedEditIsNewText ? "Discard this text?" : "Discard your changes?",
             isPresented: Binding(get: { router.confirmingDiscard != nil }, set: { if !$0 { router.confirmingDiscard = nil } }),
             presenting: router.confirmingDiscard
         ) { route in
@@ -158,8 +164,13 @@ struct ContentView: View {
                 ContentUnavailableView {
                     Label("No Text Selected", systemImage: "text.bubble")
                 } description: {
-                    Text("Pick a text to send or change it.")
+                    if !store.queue.isEmpty {
+                        Text("Pick a text to send or change it.")
+                    }
                 }
+                // Gray like every other screen in the panel.
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color(.systemGroupedBackground))
             }
         }
         .id(router.sheet.flatMap { $0.showsBesideList ? $0.id : nil } ?? "none")
@@ -297,7 +308,9 @@ struct ContentView: View {
                             // Wide layout: Birthdays opens beside the list,
                             // as its own page like a text, so the same page
                             // never shows in both columns.
+                            // Also while a person's text from there is open.
                             let selected = router.sheet == .birthdays
+                                || (router.returnToBirthdays && router.birthdaysOnItsOwn)
                             Button {
                                 router.openAsking(.birthdays, besideList: true)
                             } label: {
@@ -525,6 +538,9 @@ private struct RailSettingsButton: View {
         Button(action: action) {
             Image(systemName: selected ? "gearshape.fill" : "gearshape")
                 .font(.title3)
+                // The circle is a fixed size, so the icon stops growing
+                // before it would spill out at the largest text sizes.
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 .foregroundStyle(selected ? Color.white : Color.primary)
                 .frame(width: 48, height: 48)
                 .background(selected ? Color.accentColor : Color.clear, in: Circle())

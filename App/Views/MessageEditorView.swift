@@ -29,6 +29,7 @@ struct MessageEditorView: View {
     /// Which field has the keyboard, if any.
     @FocusState private var focus: EditorField?
     @State private var confirmingDiscard = false
+    @Environment(\.besideList) private var besideList
 
     private let id: UUID
     /// The field that had the keyboard before a fold or unfold rebuilt
@@ -195,6 +196,9 @@ struct MessageEditorView: View {
             .dontSendDialog(asking: $askingDontSend, store: store) { _ in
                 close()
             }
+            .alert(discardTitle, isPresented: discardPresented(asAlert: true)) {
+                discardButtons
+            }
             .onChange(of: draft, initial: true) { _, draft in
                 // Kept so a fold or unfold, which moves the editor between a
                 // sheet and the side of the list, doesn't lose it.
@@ -238,13 +242,15 @@ struct MessageEditorView: View {
                             closeEditor()
                         }
                     }
+                    // An action sheet on the phone. Beside the list that
+                    // would be a popover with no Keep Editing, so it's the
+                    // same alert the list asks with there.
                     .confirmationDialog(
-                        existing == nil ? "Discard this text?" : "Discard your changes?",
-                        isPresented: $confirmingDiscard,
+                        discardTitle,
+                        isPresented: discardPresented(asAlert: false),
                         titleVisibility: .visible
                     ) {
-                        Button("Discard", role: .destructive) { closeEditor() }
-                        Button("Keep Editing", role: .cancel) {}
+                        discardButtons
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
@@ -265,6 +271,23 @@ struct MessageEditorView: View {
             }
         }
         .interactiveDismissDisabled(hasChanges)
+    }
+
+    private var discardTitle: String {
+        existing == nil ? "Discard this text?" : "Discard your changes?"
+    }
+
+    private func discardPresented(asAlert: Bool) -> Binding<Bool> {
+        Binding(
+            get: { confirmingDiscard && besideList == asAlert },
+            set: { confirmingDiscard = $0 }
+        )
+    }
+
+    @ViewBuilder
+    private var discardButtons: some View {
+        Button("Discard", role: .destructive) { closeEditor() }
+        Button("Keep Editing", role: .cancel) {}
     }
 
     /// Saves any edits, closes the editor and opens the prefilled compose
