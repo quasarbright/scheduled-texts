@@ -53,7 +53,12 @@ struct ContentView: View {
         .overlay(alignment: .topTrailing) {
             if besideList {
                 RailSettingsButton {
-                    router.openAsking(.settings, besideList: true)
+                    if router.sheet == .settings {
+                        // Already open: back to its first page.
+                        router.settingsToRoot += 1
+                    } else {
+                        router.openAsking(.settings, besideList: true)
+                    }
                 }
                 // Centered in the rail iOS keeps on the right edge, under
                 // the clock, where the toolbar buttons sat before the split.
@@ -151,6 +156,10 @@ struct ContentView: View {
         }
         .id(router.sheet.flatMap { $0.showsBesideList ? $0.id : nil } ?? "none")
         .environment(\.besideList, true)
+        // The panel is about a phone's width, so what's in it lays out like
+        // on a phone. With the screen's regular width, a Birthdays page that
+        // opened already pushed ran its cards into the panel's edge.
+        .environment(\.horizontalSizeClass, .compact)
         // The editor's form is gray like the page, so the pane gets an edge
         // of its own to read as one card beside the list.
         .background(Color(.systemBackground))

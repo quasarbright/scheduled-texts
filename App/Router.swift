@@ -127,6 +127,8 @@ final class Router: ObservableObject {
     var returnToBirthdays = false
     /// Settings opens straight on its Birthdays page.
     var openBirthdaysWhenShown = false
+    /// Bumped to send open Settings back to its first page.
+    @Published var settingsToRoot = 0
 
     /// Set by "Turn On for Everyone": Settings opens and flips the switch
     /// on where you can see it.

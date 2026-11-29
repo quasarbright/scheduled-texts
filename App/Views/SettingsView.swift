@@ -50,6 +50,7 @@ struct SettingsView: View {
                     }
                 }
             }
+            .onChange(of: router.settingsToRoot) { path = [] }
             .onAppear {
                 birthdays.refresh()
                 // "Turn On for Everyone", the Birthdays row beside the list,
